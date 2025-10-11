@@ -6,7 +6,7 @@ CREATE TABLE staging.books (
     isbn TEXT,
     title TEXT,
     author TEXT,
-    year INT,
+    year TEXT,
     publisher TEXT,
     image_s TEXT,
     image_m TEXT,
@@ -14,14 +14,13 @@ CREATE TABLE staging.books (
 );
 
 CREATE TABLE staging.users (
-    user_id INT,
-    age INT,
-    location TEXT
+    user_id TEXT,
+	location TEXT,
+    age INT
 );
 
 CREATE TABLE staging.ratings (
-    user_id INT,
+    user_id TEXT,
     isbn TEXT,
-    rating INT,
-    rated_at TIMESTAMP
+    book_rating NUMERIC
 );
