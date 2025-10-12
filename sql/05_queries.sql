@@ -179,15 +179,73 @@ ORDER BY
     r.book_rating DESC; 
 	-- Ordenamos para ver primero los ratings más altos
 
---9. Tendencia temporal de ratings de un libro
+--//9. Tendencia temporal de ratings de un libro
 ALTER TABLE libros.ratings
-ADD COLUMN rating_date DATE;
---CREAR LA COLUMNA rating_date
+ADD COLUMN IF NOT EXISTS rating_date DATE;
 
 UPDATE libros.ratings
-SET rating_date = ('2023-01-01'::DATE + (RANDOM() * 364)::INT)
-WHERE rating_date IS NULL; -- Solo actualiza las filas que no tienen fecha
--- Define el ISBN del libro de referencia (cambia este valor)
-WITH params AS (
-    SELECT '0385504209' AS base_isbn 
-),
+SET rating_date = 
+    -- Simula una fecha aleatoria entre 2020-01-01 y la fecha actual (por ejemplo, 2024-12-31)
+    (DATE '2020-01-01' + FLOOR(RANDOM() * (DATE '2024-12-31' - DATE '2020-01-01')) * '1 day'::interval);
+
+SELECT 
+    -- primer día del mes para la etiqueta
+    rating_month,
+    -- Promedio del mes
+    current_avg_rating,
+
+    ROUND(
+        AVG(current_avg_rating) 
+        OVER (
+            ORDER BY rating_month 
+            ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING -- Ventana de 3 meses (Mes Anterior, Mes Actual, Mes Siguiente)
+        )::NUMERIC, 
+    2) AS moving_avg_3_month
+FROM (
+    -- Subconsulta para obtener el rating promedio mensual de un ISBN concreto
+    SELECT
+        DATE_TRUNC('month', r.rating_date)::DATE AS rating_month,
+        ROUND(AVG(r.book_rating)::NUMERIC, 2) AS current_avg_rating
+    FROM libros.ratings r
+    WHERE r.isbn = '0385504209'
+    GROUP BY 1
+) AS monthly_avg
+WHERE current_avg_rating IS NOT NULL
+ORDER BY rating_month;
+
+-- 10. Top libros como JSON
+WITH top_books_data AS (
+    SELECT
+        b.isbn,
+        b.title,
+        b.author,
+        -- Calculamos el promedio de rating, redondeado a 2 decimales
+        ROUND(AVG(r.book_rating)::NUMERIC, 2) AS avg_rating,
+        -- Contamos el número total de ratings
+        COUNT(r.book_rating) AS num_ratings
+    FROM 
+        libros.books b
+    JOIN 
+        libros.ratings r ON b.isbn = r.isbn
+    GROUP BY 
+        b.isbn, b.title, b.author -- Agrupamos
+    HAVING 
+        COUNT(r.book_rating) >= 10 
+    ORDER BY 
+        avg_rating DESC, num_ratings DESC -- Ordenamos por rating
+    LIMIT 10
+)
+-- Todas las filas resultantes en un único array JSON
+SELECT
+    json_agg(
+        -- Construye un objeto JSON para cada libro
+        json_build_object(
+            'isbn', t.isbn,
+            'titulo', t.title,
+            'autor', t.author,
+            'media_rating', t.avg_rating,
+            'votos_totales', t.num_ratings
+        )
+    ) AS top_n_libros_json
+FROM 
+    top_books_data t;

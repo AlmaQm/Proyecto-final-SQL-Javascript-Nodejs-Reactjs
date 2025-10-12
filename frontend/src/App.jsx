@@ -1,14 +1,10 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 
-// Películas
+// Books
 import PeliculasList from "./pages/Books/BooksList";
 import PeliculaForm from "./pages/Books/BooksForm";
 import PeliculasStats from "./pages/Books/PeliculasStats";
-
-// Types
-import TypesList from "./pages/Year/YearList";
-import TypeForm from "./pages/Year/YearForm";
 
 // Ratings
 import RatingsList from "./pages/Ratings/RatingsList";
